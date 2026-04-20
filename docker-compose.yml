@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # FastAPI Backend
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gmip-api
+    ports:
+      - "8000:8000"
+    environment:
+      - GMIP_API_HOST=0.0.0.0
+      - GMIP_API_PORT=8000
+      - GMIP_LOG_LEVEL=INFO
+      - GMIP_RELOAD=false
+    volumes:
+      - ./logs:/app/logs
+      - ./feedback:/app/feedback
+      - ./audit:/app/audit
+    command: python -m uvicorn gmip.api.main:app --host 0.0.0.0 --port 8000 --reload
+    networks:
+      - gmip-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Streamlit Frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gmip-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - STREAMLIT_SERVER_PORT=8501
+      - STREAMLIT_SERVER_ADDRESS=0.0.0.0
+    volumes:
+      - ./frontend:/app/frontend
+      - ./logs:/app/logs
+    command: streamlit run gmip/frontend/app.py
+    networks:
+      - gmip-network
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  gmip-network:
+    driver: bridge
+
+volumes:
+  gmip-logs:
+  gmip-feedback:
+  gmip-audit:
